@@ -1,0 +1,124 @@
+--- a/src/Window.cpp
++++ b/src/Window.cpp
+@@ -15,6 +15,11 @@
+ 
+ bool ShapeCorners::Window::hasEffect(const bool isPainting) const
+ {
++    // Leave KWin-decorated windows to Darkly, including its floating titlebar.
++    // Restrict the filter to top-level application windows without a KWin decoration.
++    if (w->hasDecoration() || (!w->isNormalWindow() && !w->isDialog())) {
++        return false;
++    }
+     if (!w->expandedGeometry().isValid()) {
+         return false;
+     }
+--- a/src/Effect.cpp
++++ b/src/Effect.cpp
+@@ -94,8 +94,7 @@
+ 
+     // If the shader is valid, create the window manager and connect the windowAdded signal.
+     if (m_shaderManager.IsValid()) {
+-        // Disable Breeze window outline when this effect loads:
+-        WriteBreezeConfig(true);
++        // This build leaves all server decorations untouched.
+         // Create the window manager with the inactive configuration.
+         m_windowManager = std::make_unique<WindowManager>();
+         // Connect the windowAdded signal to handle new windows.
+@@ -109,14 +108,7 @@
+     }
+ }
+ 
+-ShapeCorners::Effect::~Effect()
+-{
+-    // If the shader manager is valid, then the effect has been active, so some cleanup is needed.
+-    if (m_shaderManager.IsValid()) {
+-        // Restore Breeze outline setting when effect is unloaded:
+-        WriteBreezeConfig(false);
+-    }
+-};
++ShapeCorners::Effect::~Effect() = default;
+ 
+ void ShapeCorners::Effect::reconfigure(const ReconfigureFlags flags)
+ {
+@@ -302,10 +294,12 @@
+ void ShapeCorners::Effect::windowAdded(KWin::EffectWindow *kwindow)
+ {
+     // Add the new window to the manager.
+-    if (m_windowManager->addWindow(kwindow)) {
++    if (m_shaderManager.IsValid() && m_windowManager && m_windowManager->addWindow(kwindow)) {
+         // Redirect the window and set the shader if it was successfully added.
+-        redirect(kwindow);
+-        setShader(kwindow, m_shaderManager.GetShader().get());
++        if (!kwindow->hasDecoration() && (kwindow->isNormalWindow() || kwindow->isDialog())) {
++            redirect(kwindow);
++            setShader(kwindow, m_shaderManager.GetShader().get());
++        }
+ 
+         // Windows that KWin activates before adding them start their focus transition here.
+         auto *const window = m_windowManager->findWindow(kwindow);
+--- a/src/kcm/options.kcfg
++++ b/src/kcm/options.kcfg
+@@ -7,13 +7,13 @@
+ 
+     <group name="Round-Corners">
+         <entry name="Size" type="UInt">
+-            <default>20</default>
++            <default>12</default>
+         </entry>
+         <entry name="InactiveCornerRadius" type="UInt">
+-            <default>20</default>
++            <default>12</default>
+         </entry>
+         <entry name="UseSquircleShape" type="Bool">
+-            <default>true</default>
++            <default>false</default>
+         </entry>
+         <entry name="Squircleness" type="Double">
+             <default>0.55</default>
+@@ -80,12 +80,12 @@
+         <!-- Primary Outline Options -->
+ 
+         <entry name="OutlineThickness" type="Double">
+-            <default>1</default>
++            <default>0</default>
+             <min>0</min>
+             <max>20</max>
+         </entry>
+         <entry name="InactiveOutlineThickness" type="Double">
+-            <default>1</default>
++            <default>0</default>
+             <min>0</min>
+             <max>20</max>
+         </entry>
+@@ -152,12 +152,12 @@
+         <!-- Second Outline Options -->
+ 
+         <entry name="SecondOutlineThickness" type="Double">
+-            <default>1</default>
++            <default>0</default>
+             <min>0</min>
+             <max>20</max>
+         </entry>
+         <entry name="InactiveSecondOutlineThickness" type="Double">
+-            <default>1</default>
++            <default>0</default>
+             <min>0</min>
+             <max>20</max>
+         </entry>
+--- a/src/metadata.json
++++ b/src/metadata.json
+@@ -11,11 +11,11 @@
+             }
+         ],
+         "Category": "Appearance",
+-        "Description": "An effect that shapes/rounds corners of windows with adjusted outlines and shadows.",
++        "Description": "Rounds normal windows and dialogs without a KWin decoration. Leaves Darkly frames alone.",
+         "Description[ru]": "Эффект, который формирует/скругляет углы окон с помощью настроенных контуров и теней.",
+-        "EnabledByDefault": true,
++        "EnabledByDefault": false,
+         "License": "GPL",
+-        "Name": "Rounded Corners (formerly ShapeCorners)",
++        "Name": "Rounded Corners (undecorated windows)",
+         "Name[ru]": "Закругленные углы",
+         "ServiceTypes": [
+             "KWin/Effect"
