@@ -13,6 +13,8 @@ Clipping can remove square pixels. It cannot restore missing pixels where a brow
 
 ## Install and verify
 
+Successful main branch [Arch builds](../../actions/workflows/arch.yml) retain the package for 30 days. These are unsigned CI builds for the KWin available in Arch at build time. Prefer a local build against your installed KWin, especially on other Arch-based distributions.
+
 On updated x86_64 Arch with base-devel and Git, review PKGBUILD and undecorated.patch. Use a regular account. The build script uses makepkg's clean build and force options. Keep local changes outside src and save any previous build archive before rebuilding.
 
 ```sh
